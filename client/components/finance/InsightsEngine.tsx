@@ -209,14 +209,9 @@ export function InsightsEngine() {
         }
       }
 
-      // Generate monthly trends data (mock data for demo)
-      const trends = [
-        { month: "Jan", income: 4800, expenses: 3200, savings: 1600 },
-        { month: "Feb", income: 5000, expenses: 3400, savings: 1600 },
-        { month: "Mar", income: 5200, expenses: 3600, savings: 1600 },
-        { month: "Apr", income: 5000, expenses: totalSpent, savings: 5000 - totalSpent },
-      ];
-      setMonthlyTrends(trends);
+      // Only generate trends if we have real user data
+      // For now, we don't have historical data, so we keep trends empty
+      setMonthlyTrends([]);
     }
 
     setInsights(generatedInsights.slice(0, 4)); // Limit to 4 insights
@@ -330,52 +325,54 @@ export function InsightsEngine() {
         </Card>
       </div>
 
-      {/* Monthly Trends */}
-      <Card className="rounded-xl shadow-sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" />
-            Monthly Financial Trends
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={monthlyTrends}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis tickFormatter={(value) => `$${value.toLocaleString()}`} />
-                <Tooltip formatter={(value: any) => [`$${value.toLocaleString()}`, '']} />
-                <Legend />
-                <Line 
-                  type="monotone" 
-                  dataKey="income" 
-                  stroke="#3b82f6" 
-                  strokeWidth={2}
-                  dot={{ fill: '#3b82f6' }}
-                  name="Income"
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="expenses" 
-                  stroke="#ef4444" 
-                  strokeWidth={2}
-                  dot={{ fill: '#ef4444' }}
-                  name="Expenses"
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="savings" 
-                  stroke="#10b981" 
-                  strokeWidth={2}
-                  dot={{ fill: '#10b981' }}
-                  name="Savings"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Monthly Trends - Only show when we have data */}
+      {monthlyTrends.length > 0 && (
+        <Card className="rounded-xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Monthly Financial Trends
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthlyTrends}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis tickFormatter={(value) => `$${value.toLocaleString()}`} />
+                  <Tooltip formatter={(value: any) => [`$${value.toLocaleString()}`, '']} />
+                  <Legend />
+                  <Line 
+                    type="monotone" 
+                    dataKey="income" 
+                    stroke="#3b82f6" 
+                    strokeWidth={2}
+                    dot={{ fill: '#3b82f6' }}
+                    name="Income"
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="expenses" 
+                    stroke="#ef4444" 
+                    strokeWidth={2}
+                    dot={{ fill: '#ef4444' }}
+                    name="Expenses"
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="savings" 
+                    stroke="#10b981" 
+                    strokeWidth={2}
+                    dot={{ fill: '#10b981' }}
+                    name="Savings"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Category Performance */}
       {spendingData.length > 0 && (
