@@ -40,6 +40,9 @@ import {
   RadialBarChart,
   RadialBar,
   CartesianGrid,
+  LineChart,
+  Line,
+  Legend,
 } from "recharts";
 
 const featureItems = [
@@ -431,6 +434,64 @@ export default function Index() {
 
         {/* Export Reports */}
         <ExportReports />
+
+        {/* Monthly Financial Trends */}
+        {dashboardData.totalIncome > 0 && (
+          <Card className="rounded-xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                Monthly Financial Trends
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={[
+                      {
+                        month: new Date().toLocaleDateString('en-US', { month: 'short' }),
+                        income: dashboardData.totalIncome,
+                        expenses: dashboardData.totalExpenses,
+                        savings: dashboardData.totalSavings
+                      }
+                    ]}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis tickFormatter={(value) => `$${value}`} />
+                    <Tooltip formatter={(value, name) => [`$${value}`, name]} />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="income" 
+                      stroke="#3b82f6" 
+                      strokeWidth={2}
+                      dot={{ fill: '#3b82f6' }}
+                      name="Income"
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="expenses" 
+                      stroke="#ef4444" 
+                      strokeWidth={2}
+                      dot={{ fill: '#ef4444' }}
+                      name="Expenses"
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="savings" 
+                      stroke="#10b981" 
+                      strokeWidth={2}
+                      dot={{ fill: '#10b981' }}
+                      name="Savings"
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Charts and Analytics */}
         <div className="grid gap-6 lg:grid-cols-2">
