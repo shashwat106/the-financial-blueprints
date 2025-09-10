@@ -71,6 +71,10 @@ export default function Index() {
   const [expenseSummary, setExpenseSummary] = useState(null);
   const [budgets, setBudgets] = useState([]);
   const [savingsGoals, setSavingsGoals] = useState([]);
+  const [manualIncome, setManualIncome] = useState(0);
+  const [manualSavings, setManualSavings] = useState(0);
+  const [showIncomeInput, setShowIncomeInput] = useState(false);
+  const [showSavingsInput, setShowSavingsInput] = useState(false);
   const [dashboardData, setDashboardData] = useState({
     totalIncome: 0,
     totalExpenses: 0,
@@ -86,14 +90,50 @@ export default function Index() {
     }
   }, [user, token]);
   
+  const saveIncome = async (amount: number) => {
+    try {
+      const response = await fetch('/api/income', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ monthlyAmount: amount, source: 'Manual Input' })
+      });
+      
+      if (response.ok) {
+        setManualIncome(amount);
+        setShowIncomeInput(false);
+        fetchDashboardData(); // Refresh dashboard
+      }
+    } catch (error) {
+      console.error('Failed to save income:', error);
+    }
+  };
+  
+  const saveSavings = async (amount: number) => {
+    try {
+      // For now, we'll store this in localStorage until we create a savings API
+      localStorage.setItem(`manual_savings_${user?.id}`, amount.toString());
+      setManualSavings(amount);
+      setShowSavingsInput(false);
+      fetchDashboardData();
+    } catch (error) {
+      console.error('Failed to save savings:', error);
+    }
+  };
+  
   const fetchDashboardData = async () => {
     try {
       // Fetch all dashboard data in parallel
-      const [expenseRes, budgetRes, savingsRes] = await Promise.all([
+      const [expenseRes, budgetRes, incomeRes, savingsRes] = await Promise.all([
         fetch('/api/expenses/summary', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch('/api/budgets', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch('/api/income', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch('/api/savings-goals', {
@@ -113,33 +153,28 @@ export default function Index() {
         totalExpenses = expenseData.totalSpent || 0;
       }
       
-      // Get income from budget data (sum of all budget limits)
+      // Get manual income input from user
+      if (incomeRes.ok) {
+        const incomeData = await incomeRes.json();
+        totalIncome = incomeData.monthlyAmount || 0;
+      }
+      
+      // Get budget data
       if (budgetRes.ok) {
         const budgetData = await budgetRes.json();
         setBudgets(budgetData);
-        
-        // Calculate total planned income from budget allocations
-        const totalBudgetAllocations = budgetData.reduce((sum: number, budget: any) => {
-          return sum + (budget.limit || 0);
-        }, 0);
-        
-        // If we have budget allocations, estimate income as 120% of total budget (allowing for savings)
-        if (totalBudgetAllocations > 0) {
-          totalIncome = Math.round(totalBudgetAllocations * 1.2);
-        } else if (totalExpenses > 0) {
-          // Fallback: estimate income from expenses if no budget data
-          totalIncome = Math.round(totalExpenses * 1.3);
-        }
       }
       
-      // Calculate savings intelligently from multiple sources
-      if (savingsRes.ok) {
+      // Get manual savings or default to savings goals
+      const manualSavingsAmount = localStorage.getItem(`manual_savings_${user?.id}`);
+      if (manualSavingsAmount) {
+        totalSavings = parseFloat(manualSavingsAmount);
+        setManualSavings(totalSavings);
+      } else if (savingsRes.ok) {
         const savingsData = await savingsRes.json();
         
-        // Savings = current savings goals + leftover income after expenses
-        const savedInGoals = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
-        const leftoverIncome = Math.max(0, totalIncome - totalExpenses);
-        totalSavings = savedInGoals + leftoverIncome;
+        // Use current amount in savings goals as fallback
+        totalSavings = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
         
         // Calculate goal progress based on active goals
         const activeGoals = savingsData.filter((goal: any) => !goal.isCompleted && goal.progress < 100);
@@ -147,9 +182,6 @@ export default function Index() {
           const totalProgress = activeGoals.reduce((sum: number, goal: any) => sum + (goal.progress || 0), 0);
           monthlyGoalProgress = Math.round(totalProgress / activeGoals.length);
         }
-      } else if (totalIncome > 0 && totalExpenses > 0) {
-        // If no savings goals, calculate basic savings as leftover money
-        totalSavings = Math.max(0, totalIncome - totalExpenses);
       }
       
       setDashboardData(prev => ({
@@ -189,24 +221,51 @@ export default function Index() {
           <Card className="rounded-xl shadow-sm border-l-4 border-l-blue-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Monthly Income</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-600 grid place-items-center">
-                💰
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setShowIncomeInput(!showIncomeInput)}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+                <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-600 grid place-items-center">
+                  💰
+                </div>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">
-                ${dashboardData.totalIncome.toLocaleString()}
-              </div>
-              {dashboardData.totalIncome === 0 && dashboardData.totalExpenses > 0 ? (
-                <div className="flex items-center text-xs text-yellow-600 mt-1">
-                  <ArrowUp className="h-3 w-3 mr-1" />
-                  Create budgets to see income estimates
+              {showIncomeInput ? (
+                <div className="space-y-2">
+                  <Input
+                    type="number"
+                    placeholder="Enter monthly income"
+                    value={manualIncome || ''}
+                    onChange={(e) => setManualIncome(Number(e.target.value))}
+                    className="text-lg"
+                  />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => saveIncome(manualIncome)}>
+                      Save
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setShowIncomeInput(false)}>
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
-              ) : dashboardData.totalIncome > 0 && (
-                <div className="flex items-center text-xs text-muted-foreground mt-1">
-                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                  Estimated from budget data
-                </div>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-blue-600">
+                    ${dashboardData.totalIncome.toLocaleString()}
+                  </div>
+                  {dashboardData.totalIncome === 0 ? (
+                    <div className="flex items-center text-xs text-yellow-600 mt-1">
+                      <ArrowUp className="h-3 w-3 mr-1" />
+                      Click + to add your income
+                    </div>
+                  ) : (
+                    <div className="flex items-center text-xs text-muted-foreground mt-1">
+                      <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                      Manual input
+                    </div>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
@@ -240,24 +299,56 @@ export default function Index() {
           <Card className="rounded-xl shadow-sm border-l-4 border-l-green-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Savings</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-green-100 text-green-600 grid place-items-center">
-                💸
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setShowSavingsInput(!showSavingsInput)}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+                <div className="h-8 w-8 rounded-full bg-green-100 text-green-600 grid place-items-center">
+                  💸
+                </div>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">
-                ${dashboardData.totalSavings.toLocaleString()}
-              </div>
-              {dashboardData.totalSavings > 0 && (
-                <div className="flex items-center text-xs text-muted-foreground mt-1">
-                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                  Great progress!
+              {showSavingsInput ? (
+                <div className="space-y-2">
+                  <Input
+                    type="number"
+                    placeholder="Enter total savings"
+                    value={manualSavings || ''}
+                    onChange={(e) => setManualSavings(Number(e.target.value))}
+                    className="text-lg"
+                  />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => saveSavings(manualSavings)}>
+                      Save
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setShowSavingsInput(false)}>
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-green-600">
+                    ${dashboardData.totalSavings.toLocaleString()}
+                  </div>
+                  {dashboardData.totalSavings === 0 ? (
+                    <div className="flex items-center text-xs text-yellow-600 mt-1">
+                      <ArrowUp className="h-3 w-3 mr-1" />
+                      Click + to add your savings
+                    </div>
+                  ) : (
+                    <div className="flex items-center text-xs text-muted-foreground mt-1">
+                      <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                      Manual input
+                    </div>
+                  )}
+                  <Progress 
+                    value={dashboardData.monthlyGoalProgress} 
+                    className="mt-2 h-1" 
+                  />
+                </>
               )}
-              <Progress 
-                value={dashboardData.monthlyGoalProgress} 
-                className="mt-2 h-1" 
-              />
             </CardContent>
           </Card>
 

@@ -91,16 +91,16 @@ router.get("/summary", (req: AuthenticatedRequest, res) => {
       return acc;
     }, {} as Record<string, number>);
 
-    // Average spending data for comparison
+    // Average spending data for middle-class US citizen ($100k income)
     const averageData = {
-      Housing: 1800,
-      Food: 750, 
-      Transportation: 400,
-      Entertainment: 350,
-      Utilities: 220,
-      Healthcare: 300,
-      Shopping: 400,
-      Other: 200
+      Housing: 2500,        // ~30% of income ($100k = ~$8.3k/month)
+      Food: 900,            // Groceries + dining out
+      Transportation: 700,   // Car payment, gas, insurance, maintenance
+      Entertainment: 450,    // Movies, streaming, hobbies
+      Utilities: 350,       // Electric, gas, water, internet, phone
+      Healthcare: 400,      // Insurance copays, prescriptions
+      Shopping: 600,        // Clothing, household items, personal care
+      Other: 300           // Miscellaneous expenses
     };
 
     // Create comparison data

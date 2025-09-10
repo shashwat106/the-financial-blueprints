@@ -140,9 +140,19 @@ export function InsightsEngine() {
           icon: PieChart
         });
 
-        // Check for savings rate
-        const estimatedIncome = totalSpent * 1.5; // Rough estimate
-        const savingsRate = ((estimatedIncome - totalSpent) / estimatedIncome) * 100;
+        // Check for savings rate using manual income
+        let realIncome = 0;
+        try {
+          const incomeRes = await fetch('/api/income', { headers: { 'Authorization': `Bearer ${token}` } });
+          if (incomeRes.ok) {
+            const incomeData = await incomeRes.json();
+            realIncome = incomeData.monthlyAmount || 0;
+          }
+        } catch (error) {
+          console.error('Failed to fetch income for savings rate:', error);
+        }
+        
+        const savingsRate = realIncome > 0 ? ((realIncome - totalSpent) / realIncome) * 100 : 0;
         
         if (savingsRate >= 20) {
           generatedInsights.push({
@@ -165,7 +175,7 @@ export function InsightsEngine() {
             icon: Target,
             action: "Try to save a bit more each month"
           });
-        } else {
+        } else if (realIncome > 0) {
           generatedInsights.push({
             id: "savings-rate",
             type: "warning",
@@ -211,35 +221,40 @@ export function InsightsEngine() {
 
       // Generate monthly trends with real user data
       if (data.comparison && data.comparison.length > 0) {
-        // Fetch budget and savings data to calculate accurate trends
-        const [budgetResponse, savingsResponse] = await Promise.all([
+        // Fetch manual income, budget and savings data to calculate accurate trends
+        const [incomeResponse, budgetResponse, savingsResponse] = await Promise.all([
+          fetch('/api/income', { headers: { 'Authorization': `Bearer ${token}` } }),
           fetch('/api/budgets', { headers: { 'Authorization': `Bearer ${token}` } }),
           fetch('/api/savings-goals', { headers: { 'Authorization': `Bearer ${token}` } })
         ]);
         
         let monthlyIncome = 0;
         let actualSavings = 0;
-        let hasBudgetData = false;
+        let hasIncomeData = false;
         
-        if (budgetResponse.ok) {
-          const budgetData = await budgetResponse.json();
-          const totalBudgetLimits = budgetData.reduce((sum: number, budget: any) => sum + (budget.limit || 0), 0);
-          if (totalBudgetLimits > 0) {
-            monthlyIncome = totalBudgetLimits * 1.2; // Income estimated from budget allocations
-            hasBudgetData = true;
+        // Get manual income input
+        if (incomeResponse.ok) {
+          const incomeData = await incomeResponse.json();
+          if (incomeData.monthlyAmount > 0) {
+            monthlyIncome = incomeData.monthlyAmount;
+            hasIncomeData = true;
           }
         }
         
-        if (savingsResponse.ok && hasBudgetData) {
+        // Get manual savings or from savings goals
+        const manualSavingsAmount = localStorage.getItem(`manual_savings_${user?.id}`);
+        if (manualSavingsAmount) {
+          actualSavings = parseFloat(manualSavingsAmount);
+        } else if (savingsResponse.ok && hasIncomeData) {
           const savingsData = await savingsResponse.json();
           actualSavings = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
           actualSavings += Math.max(0, monthlyIncome - totalSpent); // Add leftover income
-        } else if (hasBudgetData) {
+        } else if (hasIncomeData) {
           actualSavings = Math.max(0, monthlyIncome - totalSpent);
         }
         
-        // Only show chart when we have real budget data for income calculation
-        if (hasBudgetData) {
+        // Only show chart when we have real manual income data
+        if (hasIncomeData) {
           const currentMonth = new Date().getMonth();
           const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           
@@ -253,7 +268,7 @@ export function InsightsEngine() {
           
           setMonthlyTrends([currentMonthData]);
         } else {
-          // No budget data means no real income data - hide chart
+          // No manual income data - hide chart
           setMonthlyTrends([]);
         }
       } else {
