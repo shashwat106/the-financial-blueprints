@@ -67,7 +67,7 @@ export const LoginDialog: React.FC<LoginDialogProps> = ({ open, onOpenChange }) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Welcome to FinSight</DialogTitle>
+          <DialogTitle>Welcome to Financial Blueprint</DialogTitle>
           <DialogDescription>
             Sign in to your account or create a new one to get started.
           </DialogDescription>

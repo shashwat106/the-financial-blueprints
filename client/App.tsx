@@ -22,7 +22,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider defaultTheme="light" storageKey="finsight-theme">
+    <ThemeProvider defaultTheme="light" storageKey="financial-blueprint-theme">
       <AuthProvider>
         <TooltipProvider>
         <Toaster />

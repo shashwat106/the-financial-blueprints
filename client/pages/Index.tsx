@@ -157,10 +157,12 @@ export default function Index() {
               <div className="text-2xl font-bold text-blue-600">
                 ${dashboardData.totalIncome.toLocaleString()}
               </div>
-              <div className="flex items-center text-xs text-muted-foreground mt-1">
-                <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                +12% from last month
-              </div>
+              {dashboardData.totalIncome > 0 && (
+                <div className="flex items-center text-xs text-muted-foreground mt-1">
+                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                  Based on your expense data
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -176,10 +178,12 @@ export default function Index() {
               <div className="text-2xl font-bold text-red-600">
                 ${dashboardData.totalExpenses.toLocaleString()}
               </div>
-              <div className="flex items-center text-xs text-muted-foreground mt-1">
-                <ArrowDown className="h-3 w-3 mr-1 text-green-500" />
-                -5% from last month
-              </div>
+              {dashboardData.totalExpenses > 0 && (
+                <div className="flex items-center text-xs text-muted-foreground mt-1">
+                  <ArrowDown className="h-3 w-3 mr-1 text-green-500" />
+                  Track more for trends
+                </div>
+              )}
               <Progress 
                 value={dashboardData.totalIncome > 0 ? (dashboardData.totalExpenses / dashboardData.totalIncome) * 100 : 0} 
                 className="mt-2 h-1" 
@@ -199,10 +203,12 @@ export default function Index() {
               <div className="text-2xl font-bold text-green-600">
                 ${dashboardData.totalSavings.toLocaleString()}
               </div>
-              <div className="flex items-center text-xs text-muted-foreground mt-1">
-                <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                +18% from last month
-              </div>
+              {dashboardData.totalSavings > 0 && (
+                <div className="flex items-center text-xs text-muted-foreground mt-1">
+                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                  Great progress!
+                </div>
+              )}
               <Progress 
                 value={dashboardData.monthlyGoalProgress} 
                 className="mt-2 h-1" 

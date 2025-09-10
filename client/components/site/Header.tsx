@@ -32,7 +32,7 @@ export function Header() {
           <div className="h-8 w-8 rounded-lg bg-primary/10 grid place-items-center">
             <span className="h-3 w-3 rounded-sm bg-primary block" />
           </div>
-          <span className="text-lg font-extrabold tracking-tight">FinSight</span>
+          <span className="text-lg font-extrabold tracking-tight">Financial Blueprint</span>
         </Link>
         <nav className="hidden md:flex items-center gap-6 text-sm">
           {links.map((l) => (
