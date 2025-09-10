@@ -15,6 +15,7 @@ const EXPENSES_FILE = path.join(DATA_DIR, "expenses.json");
 const BUDGETS_FILE = path.join(DATA_DIR, "budgets.json");
 const SAVINGS_GOALS_FILE = path.join(DATA_DIR, "savingsGoals.json");
 const ACHIEVEMENTS_FILE = path.join(DATA_DIR, "achievements.json");
+const INCOME_FILE = path.join(DATA_DIR, "income.json");
 
 // Interfaces
 export interface User {
@@ -55,6 +56,15 @@ export interface SavingsGoal {
   deadline: string;
   category: string;
   priority: "low" | "medium" | "high";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Income {
+  id: string;
+  userId: string;
+  monthlyAmount: number;
+  source?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -356,4 +366,35 @@ export function checkAndUnlockAchievements(userId: string): Achievement[] {
   });
   
   return newAchievements;
+}
+
+// Income functions
+export function getIncomes(): Income[] {
+  return readJsonFile<Income>(INCOME_FILE, []);
+}
+
+export function getUserIncome(userId: string): Income | null {
+  const incomes = getIncomes();
+  return incomes.find(income => income.userId === userId) || null;
+}
+
+export function saveIncome(income: Income): void {
+  const incomes = getIncomes();
+  const existingIndex = incomes.findIndex(i => i.userId === income.userId);
+  
+  if (existingIndex !== -1) {
+    // Update existing income
+    incomes[existingIndex] = { ...income, updatedAt: new Date().toISOString() };
+  } else {
+    // Add new income
+    incomes.push(income);
+  }
+  
+  writeJsonFile(INCOME_FILE, incomes);
+}
+
+export function deleteIncome(userId: string): void {
+  const incomes = getIncomes();
+  const filtered = incomes.filter(income => income.userId !== userId);
+  writeJsonFile(INCOME_FILE, filtered);
 }

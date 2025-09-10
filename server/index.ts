@@ -12,6 +12,7 @@ import { savingsGoalRoutes } from "./routes/savingsGoals";
 import { achievementRoutes } from "./routes/achievements";
 import { policyRoutes } from "./routes/policies";
 import { userDataRoutes } from "./routes/user-data";
+import incomeRoutes from "./routes/income";
 import { authenticateToken } from "./middleware/auth";
 
 export function createServer() {
@@ -41,6 +42,7 @@ export function createServer() {
   app.use("/api/savings-goals", authenticateToken, savingsGoalRoutes);
   app.use("/api/achievements", authenticateToken, achievementRoutes);
   app.use("/api/user-data", authenticateToken, userDataRoutes);
+  app.use("/api/income", authenticateToken, incomeRoutes);
   app.use("/api/policies", policyRoutes);
 
   return app;

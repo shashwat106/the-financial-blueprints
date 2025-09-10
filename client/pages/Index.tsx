@@ -79,6 +79,8 @@ export default function Index() {
     achievements: []
   });
   const [loginOpen, setLoginOpen] = useState(false);
+  const [incomeInput, setIncomeInput] = useState("");
+  const [showIncomeInput, setShowIncomeInput] = useState(false);
   
   useEffect(() => {
     if (user && token) {
@@ -89,32 +91,64 @@ export default function Index() {
   const fetchDashboardData = async () => {
     try {
       // Fetch all dashboard data in parallel
-      const [expenseRes, budgetRes] = await Promise.all([
+      const [expenseRes, budgetRes, incomeRes, savingsRes] = await Promise.all([
         fetch('/api/expenses/summary', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch('/api/budgets', {
           headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch('/api/income', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch('/api/savings-goals', {
+          headers: { 'Authorization': `Bearer ${token}` }
         })
       ]);
       
+      let totalIncome = 0;
+      let totalExpenses = 0;
+      let totalSavings = 0;
+      let monthlyGoalProgress = 0;
+      
+      // Get real income data
+      if (incomeRes.ok) {
+        const incomeData = await incomeRes.json();
+        totalIncome = incomeData.monthlyAmount || 0;
+      }
+      
+      // Get expense data
       if (expenseRes.ok) {
         const expenseData = await expenseRes.json();
         setExpenseSummary(expenseData);
-        
-        // Calculate dashboard metrics
-        const totalExpenses = expenseData.totalSpent || 0;
-        const estimatedIncome = totalExpenses > 0 ? Math.round(totalExpenses * 1.5) : 0;
-        const savings = Math.max(0, estimatedIncome - totalExpenses);
-        
-        setDashboardData(prev => ({
-          ...prev,
-          totalIncome: estimatedIncome,
-          totalExpenses: totalExpenses,
-          totalSavings: savings,
-          monthlyGoalProgress: totalExpenses > 0 ? Math.min(100, Math.round((savings / (estimatedIncome * 0.2)) * 100)) : 0
-        }));
+        totalExpenses = expenseData.totalSpent || 0;
       }
+      
+      // Get savings from savings goals
+      if (savingsRes.ok) {
+        const savingsData = await savingsRes.json();
+        totalSavings = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
+        
+        // Calculate goal progress based on active goals
+        const activeGoals = savingsData.filter((goal: any) => !goal.isCompleted);
+        if (activeGoals.length > 0) {
+          const totalProgress = activeGoals.reduce((sum: number, goal: any) => sum + (goal.progress || 0), 0);
+          monthlyGoalProgress = Math.round(totalProgress / activeGoals.length);
+        }
+      }
+      
+      // If no income is set but we have expenses, show a helpful message
+      if (totalIncome === 0 && totalExpenses > 0) {
+        // Keep totalIncome as 0 to show the user needs to set their income
+      }
+      
+      setDashboardData(prev => ({
+        ...prev,
+        totalIncome,
+        totalExpenses,
+        totalSavings,
+        monthlyGoalProgress
+      }));
       
       if (budgetRes.ok) {
         const budgetData = await budgetRes.json();
@@ -122,6 +156,32 @@ export default function Index() {
       }
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
+    }
+  };
+  
+  const saveIncome = async () => {
+    if (!incomeInput || parseFloat(incomeInput) <= 0) return;
+    
+    try {
+      const response = await fetch('/api/income', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          monthlyAmount: parseFloat(incomeInput),
+          source: 'manual'
+        })
+      });
+      
+      if (response.ok) {
+        setShowIncomeInput(false);
+        setIncomeInput("");
+        fetchDashboardData(); // Refresh dashboard
+      }
+    } catch (error) {
+      console.error('Failed to save income:', error);
     }
   };
   
@@ -154,13 +214,69 @@ export default function Index() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">
-                ${dashboardData.totalIncome.toLocaleString()}
-              </div>
-              {dashboardData.totalIncome > 0 && (
-                <div className="flex items-center text-xs text-muted-foreground mt-1">
-                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                  Based on your expense data
+              {dashboardData.totalIncome === 0 ? (
+                <div className="space-y-2">
+                  {!showIncomeInput ? (
+                    <>
+                      <div className="text-2xl font-bold text-gray-400">$0</div>
+                      <Button 
+                        size="sm" 
+                        onClick={() => setShowIncomeInput(true)}
+                        className="w-full text-xs"
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        Set Monthly Income
+                      </Button>
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <Input
+                        type="number"
+                        placeholder="Enter monthly income"
+                        value={incomeInput}
+                        onChange={(e) => setIncomeInput(e.target.value)}
+                        className="text-sm"
+                      />
+                      <div className="flex gap-1">
+                        <Button size="sm" onClick={saveIncome} className="flex-1 text-xs">
+                          Save
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          onClick={() => { setShowIncomeInput(false); setIncomeInput(""); }}
+                          className="text-xs"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {dashboardData.totalExpenses > 0 && (
+                    <div className="flex items-center text-xs text-yellow-600 mt-1">
+                      <ArrowUp className="h-3 w-3 mr-1" />
+                      Set your income to see insights
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="text-2xl font-bold text-blue-600">
+                    ${dashboardData.totalIncome.toLocaleString()}
+                  </div>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    onClick={() => { setShowIncomeInput(true); setIncomeInput(dashboardData.totalIncome.toString()); }}
+                    className="w-full text-xs"
+                  >
+                    <Eye className="h-3 w-3 mr-1" />
+                    Update Income
+                  </Button>
+                  <div className="flex items-center text-xs text-muted-foreground mt-1">
+                    <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                    Monthly income tracked
+                  </div>
                 </div>
               )}
             </CardContent>
