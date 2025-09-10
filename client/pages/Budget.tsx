@@ -18,17 +18,17 @@ export default function BudgetPage() {
   
   // Budget Simulator State
   const [simulatorData, setSimulatorData] = useState({
-    income: 5000,
+    income: 0,
     expenses: {
-      housing: 1500,
-      food: 600,
-      transportation: 300,
-      entertainment: 250,
-      utilities: 200,
-      healthcare: 150,
-      other: 200
+      housing: 0,
+      food: 0,
+      transportation: 0,
+      entertainment: 0,
+      utilities: 0,
+      healthcare: 0,
+      other: 0
     },
-    savingsGoal: 500,
+    savingsGoal: 0,
     timeframe: 12
   });
   

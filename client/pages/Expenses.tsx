@@ -99,24 +99,20 @@ export default function ExpensesPage() {
   };
   
   const fetchSavingsGoals = async () => {
-    // This would be a real API call in production
-    const mockGoals = [
-      {
-        id: 1,
-        name: "Emergency Fund",
-        targetAmount: 10000,
-        currentAmount: 3500,
-        deadline: "2024-12-31"
-      },
-      {
-        id: 2,
-        name: "Vacation Fund",
-        targetAmount: 3000,
-        currentAmount: 1200,
-        deadline: "2024-06-30"
+    try {
+      const response = await fetch('/api/savings-goals', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSavingsGoals(data);
+      } else {
+        setSavingsGoals([]);
       }
-    ];
-    setSavingsGoals(mockGoals);
+    } catch (error) {
+      console.error('Failed to fetch savings goals:', error);
+      setSavingsGoals([]);
+    }
   };
   
   const processExpenseData = (expensesData) => {
@@ -212,7 +208,7 @@ export default function ExpensesPage() {
     );
   }
   
-  const totalExpenses = Object.values(categoryTotals).reduce((sum, amount) => sum + amount, 0);
+  const totalExpenses = Object.values(categoryTotals).reduce((sum: number, amount: unknown) => sum + (Number(amount) || 0), 0);
   const pieData = Object.entries(categoryTotals).map(([category, amount], index) => ({
     name: category,
     value: amount,
@@ -264,7 +260,7 @@ export default function ExpensesPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">Total Saved</p>
                     <p className="text-2xl font-bold">
-                      ${savingsGoals.reduce((sum, goal) => sum + goal.currentAmount, 0).toLocaleString()}
+                      ${savingsGoals.reduce((sum, goal) => sum + (Number(goal.currentAmount) || 0), 0).toLocaleString()}
                     </p>
                   </div>
                 </div>
@@ -336,8 +332,8 @@ export default function ExpensesPage() {
               <h3 className="font-semibold mb-4">Savings Goals Progress</h3>
               <div className="space-y-4">
                 {savingsGoals.map(goal => {
-                  const progress = (goal.currentAmount / goal.targetAmount) * 100;
-                  const daysLeft = Math.max(0, Math.ceil((new Date(goal.deadline) - new Date()) / (1000 * 60 * 60 * 24)));
+                  const progress = ((Number(goal.currentAmount) || 0) / (Number(goal.targetAmount) || 1)) * 100;
+                  const daysLeft = goal.deadline ? Math.max(0, Math.ceil((new Date(goal.deadline).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))) : 0;
                   
                   return (
                     <div key={goal.id} className="p-4 bg-gray-50 rounded-lg">
@@ -535,9 +531,9 @@ export default function ExpensesPage() {
           
           <div className="grid gap-4 md:grid-cols-2">
             {savingsGoals.map(goal => {
-              const progress = (goal.currentAmount / goal.targetAmount) * 100;
-              const remaining = goal.targetAmount - goal.currentAmount;
-              const daysLeft = Math.max(0, Math.ceil((new Date(goal.deadline) - new Date()) / (1000 * 60 * 60 * 24)));
+              const progress = ((Number(goal.currentAmount) || 0) / (Number(goal.targetAmount) || 1)) * 100;
+              const remaining = (Number(goal.targetAmount) || 0) - (Number(goal.currentAmount) || 0);
+              const daysLeft = goal.deadline ? Math.max(0, Math.ceil((new Date(goal.deadline).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))) : 0;
               
               return (
                 <Card key={goal.id} className="rounded-xl">
@@ -647,17 +643,15 @@ export default function ExpensesPage() {
                       <BarChart
                         data={Object.entries(categoryTotals).map(([name, value]) => ({
                           category: name.length > 10 ? name.substring(0, 10) + '...' : name,
-                          amount: value,
-                          average: Math.random() * value * 0.8 + value * 0.6 // Simulated average for comparison
+                          amount: Number(value) || 0
                         }))}
                         margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="category" />
                         <YAxis tickFormatter={(value) => `$${value.toLocaleString()}`} />
-                        <Tooltip formatter={(value, name) => [`$${value.toLocaleString()}`, name === 'amount' ? 'Your Spending' : 'Suggested Budget']} />
+                        <Tooltip formatter={(value) => [`$${value.toLocaleString()}`, 'Your Spending']} />
                         <Bar dataKey="amount" fill="#3b82f6" name="amount" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="average" fill="#10b981" name="average" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

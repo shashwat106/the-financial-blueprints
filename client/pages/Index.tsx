@@ -65,19 +65,6 @@ const featureItems = [
   },
 ];
 
-// Demo data for marketing homepage only
-const demoBarData = [
-  { name: "Rent", value: 1500 },
-  { name: "Food", value: 600 },
-  { name: "Trans", value: 250 },
-  { name: "Util", value: 200 },
-];
-const demoPieData = [
-  { name: "Needs", value: 65, color: "#27ae60" },
-  { name: "Wants", value: 25, color: "#a7f3d0" },
-  { name: "Savings", value: 10, color: "#16a34a" },
-];
-const demoRadialData = [{ name: "Progress", value: 72, fill: "#27ae60" }];
 
 export default function Index() {
   const { user, token } = useAuth();
@@ -117,7 +104,7 @@ export default function Index() {
         
         // Calculate dashboard metrics
         const totalExpenses = expenseData.totalSpent || 0;
-        const estimatedIncome = totalExpenses > 0 ? Math.round(totalExpenses * 1.5) : 5000;
+        const estimatedIncome = totalExpenses > 0 ? Math.round(totalExpenses * 1.5) : 0;
         const savings = Math.max(0, estimatedIncome - totalExpenses);
         
         setDashboardData(prev => ({
@@ -125,7 +112,7 @@ export default function Index() {
           totalIncome: estimatedIncome,
           totalExpenses: totalExpenses,
           totalSavings: savings,
-          monthlyGoalProgress: totalExpenses > 0 ? Math.min(100, Math.round((savings / (estimatedIncome * 0.2)) * 100)) : 65
+          monthlyGoalProgress: totalExpenses > 0 ? Math.min(100, Math.round((savings / (estimatedIncome * 0.2)) * 100)) : 0
         }));
       }
       
@@ -194,7 +181,7 @@ export default function Index() {
                 -5% from last month
               </div>
               <Progress 
-                value={(dashboardData.totalExpenses / dashboardData.totalIncome) * 100} 
+                value={dashboardData.totalIncome > 0 ? (dashboardData.totalExpenses / dashboardData.totalIncome) * 100 : 0} 
                 className="mt-2 h-1" 
               />
             </CardContent>
@@ -408,63 +395,27 @@ export default function Index() {
           <Card className="rounded-xl shadow-sm">
             <CardContent className="p-6">
               <h3 className="font-semibold mb-4">Monthly Expenses</h3>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={demoBarData}>
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]} fill="#27ae60" />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="text-center py-8 text-muted-foreground h-[200px] flex flex-col justify-center">
+                <p>Sign in to see your expense breakdown</p>
+                <p className="text-sm">Track your spending to get insights</p>
+              </div>
             </CardContent>
           </Card>
           <Card className="rounded-xl shadow-sm">
             <CardContent className="p-6">
               <h3 className="font-semibold mb-4">Budget Allocation</h3>
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie
-                    data={demoPieData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={40}
-                    outerRadius={80}
-                    stroke="#fff"
-                    strokeWidth={2}
-                  >
-                    {demoPieData.map((p, i) => (
-                      <Cell key={i} fill={p.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              <div className="text-center py-8 text-muted-foreground h-[200px] flex flex-col justify-center">
+                <p>Sign in to see your budget allocation</p>
+                <p className="text-sm">Create budgets to track your spending</p>
+              </div>
             </CardContent>
           </Card>
           <Card className="rounded-xl shadow-sm">
             <CardContent className="p-6">
               <h3 className="font-semibold mb-4">Savings Goal</h3>
-              <div className="flex items-center justify-center h-[200px]">
-                <div className="relative w-32 h-32">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RadialBarChart
-                      innerRadius="70%"
-                      outerRadius="100%"
-                      data={demoRadialData}
-                      startAngle={90}
-                      endAngle={-270}
-                    >
-                      <RadialBar
-                        background
-                        dataKey="value"
-                        cornerRadius={10}
-                      />
-                    </RadialBarChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 grid place-items-center text-lg font-semibold">
-                    72%
-                  </div>
-                </div>
+              <div className="text-center py-8 text-muted-foreground h-[200px] flex flex-col justify-center">
+                <p>Sign in to track your savings goals</p>
+                <p className="text-sm">Set targets and monitor progress</p>
               </div>
             </CardContent>
           </Card>
