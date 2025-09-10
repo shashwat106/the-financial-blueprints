@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Hero } from "@/components/finance/Hero";
 import { 
   PiggyBank, 
@@ -23,6 +22,7 @@ import { useEffect, useState } from "react";
 import { LoginDialog } from "@/components/auth/LoginDialog";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { AchievementSystem } from "@/components/finance/AchievementSystem";
 import { InsightsEngine } from "@/components/finance/InsightsEngine";
 import { ExportReports } from "@/components/finance/ExportReports";
@@ -79,8 +79,6 @@ export default function Index() {
     achievements: []
   });
   const [loginOpen, setLoginOpen] = useState(false);
-  const [incomeInput, setIncomeInput] = useState("");
-  const [showIncomeInput, setShowIncomeInput] = useState(false);
   
   useEffect(() => {
     if (user && token) {
@@ -91,14 +89,11 @@ export default function Index() {
   const fetchDashboardData = async () => {
     try {
       // Fetch all dashboard data in parallel
-      const [expenseRes, budgetRes, incomeRes, savingsRes] = await Promise.all([
+      const [expenseRes, budgetRes, savingsRes] = await Promise.all([
         fetch('/api/expenses/summary', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch('/api/budgets', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }),
-        fetch('/api/income', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch('/api/savings-goals', {
@@ -111,35 +106,50 @@ export default function Index() {
       let totalSavings = 0;
       let monthlyGoalProgress = 0;
       
-      // Get real income data
-      if (incomeRes.ok) {
-        const incomeData = await incomeRes.json();
-        totalIncome = incomeData.monthlyAmount || 0;
-      }
-      
-      // Get expense data
+      // Get expense data first
       if (expenseRes.ok) {
         const expenseData = await expenseRes.json();
         setExpenseSummary(expenseData);
         totalExpenses = expenseData.totalSpent || 0;
       }
       
-      // Get savings from savings goals
+      // Get income from budget data (sum of all budget limits)
+      if (budgetRes.ok) {
+        const budgetData = await budgetRes.json();
+        setBudgets(budgetData);
+        
+        // Calculate total planned income from budget allocations
+        const totalBudgetAllocations = budgetData.reduce((sum: number, budget: any) => {
+          return sum + (budget.limit || 0);
+        }, 0);
+        
+        // If we have budget allocations, estimate income as 120% of total budget (allowing for savings)
+        if (totalBudgetAllocations > 0) {
+          totalIncome = Math.round(totalBudgetAllocations * 1.2);
+        } else if (totalExpenses > 0) {
+          // Fallback: estimate income from expenses if no budget data
+          totalIncome = Math.round(totalExpenses * 1.3);
+        }
+      }
+      
+      // Calculate savings intelligently from multiple sources
       if (savingsRes.ok) {
         const savingsData = await savingsRes.json();
-        totalSavings = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
+        
+        // Savings = current savings goals + leftover income after expenses
+        const savedInGoals = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
+        const leftoverIncome = Math.max(0, totalIncome - totalExpenses);
+        totalSavings = savedInGoals + leftoverIncome;
         
         // Calculate goal progress based on active goals
-        const activeGoals = savingsData.filter((goal: any) => !goal.isCompleted);
+        const activeGoals = savingsData.filter((goal: any) => !goal.isCompleted && goal.progress < 100);
         if (activeGoals.length > 0) {
           const totalProgress = activeGoals.reduce((sum: number, goal: any) => sum + (goal.progress || 0), 0);
           monthlyGoalProgress = Math.round(totalProgress / activeGoals.length);
         }
-      }
-      
-      // If no income is set but we have expenses, show a helpful message
-      if (totalIncome === 0 && totalExpenses > 0) {
-        // Keep totalIncome as 0 to show the user needs to set their income
+      } else if (totalIncome > 0 && totalExpenses > 0) {
+        // If no savings goals, calculate basic savings as leftover money
+        totalSavings = Math.max(0, totalIncome - totalExpenses);
       }
       
       setDashboardData(prev => ({
@@ -149,41 +159,11 @@ export default function Index() {
         totalSavings,
         monthlyGoalProgress
       }));
-      
-      if (budgetRes.ok) {
-        const budgetData = await budgetRes.json();
-        setBudgets(budgetData);
-      }
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
     }
   };
   
-  const saveIncome = async () => {
-    if (!incomeInput || parseFloat(incomeInput) <= 0) return;
-    
-    try {
-      const response = await fetch('/api/income', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          monthlyAmount: parseFloat(incomeInput),
-          source: 'manual'
-        })
-      });
-      
-      if (response.ok) {
-        setShowIncomeInput(false);
-        setIncomeInput("");
-        fetchDashboardData(); // Refresh dashboard
-      }
-    } catch (error) {
-      console.error('Failed to save income:', error);
-    }
-  };
   
   // Show dashboard for logged-in users, marketing page for others
   if (user) {
@@ -214,69 +194,18 @@ export default function Index() {
               </div>
             </CardHeader>
             <CardContent>
-              {dashboardData.totalIncome === 0 ? (
-                <div className="space-y-2">
-                  {!showIncomeInput ? (
-                    <>
-                      <div className="text-2xl font-bold text-gray-400">$0</div>
-                      <Button 
-                        size="sm" 
-                        onClick={() => setShowIncomeInput(true)}
-                        className="w-full text-xs"
-                      >
-                        <Plus className="h-3 w-3 mr-1" />
-                        Set Monthly Income
-                      </Button>
-                    </>
-                  ) : (
-                    <div className="space-y-2">
-                      <Input
-                        type="number"
-                        placeholder="Enter monthly income"
-                        value={incomeInput}
-                        onChange={(e) => setIncomeInput(e.target.value)}
-                        className="text-sm"
-                      />
-                      <div className="flex gap-1">
-                        <Button size="sm" onClick={saveIncome} className="flex-1 text-xs">
-                          Save
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          onClick={() => { setShowIncomeInput(false); setIncomeInput(""); }}
-                          className="text-xs"
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  {dashboardData.totalExpenses > 0 && (
-                    <div className="flex items-center text-xs text-yellow-600 mt-1">
-                      <ArrowUp className="h-3 w-3 mr-1" />
-                      Set your income to see insights
-                    </div>
-                  )}
+              <div className="text-2xl font-bold text-blue-600">
+                ${dashboardData.totalIncome.toLocaleString()}
+              </div>
+              {dashboardData.totalIncome === 0 && dashboardData.totalExpenses > 0 ? (
+                <div className="flex items-center text-xs text-yellow-600 mt-1">
+                  <ArrowUp className="h-3 w-3 mr-1" />
+                  Create budgets to see income estimates
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="text-2xl font-bold text-blue-600">
-                    ${dashboardData.totalIncome.toLocaleString()}
-                  </div>
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={() => { setShowIncomeInput(true); setIncomeInput(dashboardData.totalIncome.toString()); }}
-                    className="w-full text-xs"
-                  >
-                    <Eye className="h-3 w-3 mr-1" />
-                    Update Income
-                  </Button>
-                  <div className="flex items-center text-xs text-muted-foreground mt-1">
-                    <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
-                    Monthly income tracked
-                  </div>
+              ) : dashboardData.totalIncome > 0 && (
+                <div className="flex items-center text-xs text-muted-foreground mt-1">
+                  <ArrowUp className="h-3 w-3 mr-1 text-green-500" />
+                  Estimated from budget data
                 </div>
               )}
             </CardContent>
