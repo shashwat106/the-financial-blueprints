@@ -115,7 +115,7 @@ export function InsightsEngine() {
           amount: item.user,
           percentage: 0, // Will calculate after
           trend: item.user > item.average ? "up" : "down",
-          change: ((item.user - item.average) / item.average) * 100
+          change: item.average > 0 ? ((item.user - item.average) / item.average) * 100 : (item.user > 0 ? 100 : 0)
         });
       });
 
@@ -217,38 +217,45 @@ export function InsightsEngine() {
           fetch('/api/savings-goals', { headers: { 'Authorization': `Bearer ${token}` } })
         ]);
         
-        let monthlyIncome = totalSpent * 1.3; // Default estimate
+        let monthlyIncome = 0;
         let actualSavings = 0;
+        let hasBudgetData = false;
         
         if (budgetResponse.ok) {
           const budgetData = await budgetResponse.json();
           const totalBudgetLimits = budgetData.reduce((sum: number, budget: any) => sum + (budget.limit || 0), 0);
           if (totalBudgetLimits > 0) {
             monthlyIncome = totalBudgetLimits * 1.2; // Income estimated from budget allocations
+            hasBudgetData = true;
           }
         }
         
-        if (savingsResponse.ok) {
+        if (savingsResponse.ok && hasBudgetData) {
           const savingsData = await savingsResponse.json();
           actualSavings = savingsData.reduce((sum: number, goal: any) => sum + (goal.currentAmount || 0), 0);
           actualSavings += Math.max(0, monthlyIncome - totalSpent); // Add leftover income
-        } else {
+        } else if (hasBudgetData) {
           actualSavings = Math.max(0, monthlyIncome - totalSpent);
         }
         
-        // Only show current month data (real user data only)
-        const currentMonth = new Date().getMonth();
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        
-        // Create a single data point for current month with real data
-        const currentMonthData = {
-          month: monthNames[currentMonth],
-          income: Math.round(monthlyIncome),
-          expenses: totalSpent,
-          savings: Math.round(actualSavings)
-        };
-        
-        setMonthlyTrends([currentMonthData]);
+        // Only show chart when we have real budget data for income calculation
+        if (hasBudgetData) {
+          const currentMonth = new Date().getMonth();
+          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          
+          // Create a single data point for current month with real data
+          const currentMonthData = {
+            month: monthNames[currentMonth],
+            income: Math.round(monthlyIncome),
+            expenses: totalSpent,
+            savings: Math.round(actualSavings)
+          };
+          
+          setMonthlyTrends([currentMonthData]);
+        } else {
+          // No budget data means no real income data - hide chart
+          setMonthlyTrends([]);
+        }
       } else {
         setMonthlyTrends([]);
       }
