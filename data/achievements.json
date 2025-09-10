@@ -28,5 +28,35 @@
     "icon": "💳",
     "rarity": "rare",
     "unlockedAt": "2025-09-10T12:27:27.402Z"
+  },
+  {
+    "id": "1757531241371ekk3fpszq",
+    "userId": "1757530052815",
+    "achievementType": "first_expense",
+    "title": "🎯 First Expense Added!",
+    "description": "You've tracked your first expense. Great start!",
+    "icon": "🎯",
+    "rarity": "common",
+    "unlockedAt": "2025-09-10T19:07:21.371Z"
+  },
+  {
+    "id": "1757531241371yvm6dpzbx",
+    "userId": "1757530052815",
+    "achievementType": "saver_20",
+    "title": "🔥 Smart Saver",
+    "description": "Saved 20% this month. You're on fire!",
+    "icon": "🔥",
+    "rarity": "rare",
+    "unlockedAt": "2025-09-10T19:07:21.371Z"
+  },
+  {
+    "id": "1757531241371fdvzf9ugu",
+    "userId": "1757530052815",
+    "achievementType": "big_spender",
+    "title": "💳 Big Spender",
+    "description": "Tracked over $1,000 in expenses. Knowledge is power!",
+    "icon": "💳",
+    "rarity": "rare",
+    "unlockedAt": "2025-09-10T19:07:21.371Z"
   }
 ]
